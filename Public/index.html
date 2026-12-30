@@ -1,1 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkWA — Live WhatsApp Linker</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #0b141a;
+      --card: #111b21;
+      --text: #e9edef;
+      --muted: #8696a0;
+      --accent: #00a884;
+      --accent-hover: #02c298;
+      --border: #222e35;
+      --danger: #f15c6d;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0b141a;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab.active {
+      background: var(--card);
+      color: var(--accent);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .qr-box {
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 16px;
+      background: #fff;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: #111;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 12px;
+    }
+    .qr-box img { width: 100%; height: 100%; object-fit: contain; }
+    .row { display: flex; gap: 8px; margin-bottom: 14px; }
+    select, input {
+      background: #0b141a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-size: 0.95rem;
+    }
+    select { width: 115px; }
+    input { flex: 1; }
+    .btn {
+      width: 100%;
+      border: none;
+      background: var(--accent);
+      color: #0b141a;
+      font-weight: 700;
+      padding: 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      margin-top: 12px;
+    }
+    .code-display {
+      margin: 16px 0;
+      padding: 14px;
+      background: #0b141a;
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 1.5rem;
+      letter-spacing: 4px;
+      font-weight: 700;
+      color: var(--accent);
+      display: none;
+    }
+    .status {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 20px;
+    }
+    .error { color: var(--danger); }
+    .linked-box {
+      display: none;
+      text-align: center;
+      padding: 16px 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 168, 132, 0.18);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>LinkWA</h1>
+    <p class="subtitle">Connect your WhatsApp via live QR code or 8-digit pairing code.</p>
 
+    <div id="link-ui">
+      <div class="tabs">
+        <button class="tab active" data-tab="qr">QR Code</button>
+        <button class="tab" data-tab="pairing">Pairing Code</button>
+      </div>
+
+      <div id="qr-panel" class="panel active">
+        <div class="qr-box" id="qr-box">Click below to generate a live QR code</div>
+        <button class="btn" id="btn-qr">Generate QR Code</button>
+      </div>
+
+      <div id="pairing-panel" class="panel">
+        <div class="row">
+          <select id="country-code">
+            <option value="233">🇬🇭 +233</option>
+            <option value="234">🇳🇬 +234</option>
+            <option value="44">🇬🇧 +44</option>
+            <option value="1">🇺🇸 +1</option>
+            <option value="27">🇿🇦 +27</option>
+          </select>
+          <input type="tel" id="phone" placeholder="59 468 4012" />
+        </div>
+        <button class="btn" id="btn-pairing">Get Pairing Code</button>
+        <div class="code-display" id="pairing-code"></div>
+      </div>
+    </div>
+
+    <div class="linked-box" id="linked-ui">
+      <div class="badge">● ACTIVE SESSION</div>
+      <h2 id="linked-name" style="margin:6px 0;">WhatsApp Linked</h2>
+      <p id="linked-id" class="subtitle" style="margin-bottom:8px;"></p>
+      <button class="btn btn-danger" id="btn-unlink">Unlink Device</button>
+    </div>
+
+    <div class="status" id="status">Connected to server.</div>
+  </div>
+
+  <script>
+    const socket = io();
+    const statusEl = document.getElementById('status');
+    const qrBox = document.getElementById('qr-box');
+    const pairingCodeEl = document.getElementById('pairing-code');
+    const linkUI = document.getElementById('link-ui');
+    const linkedUI = document.getElementById('linked-ui');
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab + '-panel').classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-qr').addEventListener('click', () => {
+      qrBox.innerHTML = 'Generating QR code...';
+      statusEl.className = 'status';
+      socket.emit('start-qr');
+    });
+
+    document.getElementById('btn-pairing').addEventListener('click', () => {
+      const cc = document.getElementById('country-code').value;
+      const phone = document.getElementById('phone').value.replace(/[^0-9]/g, '');
+      const fullNumber = cc + phone.replace(/^0+/, '');
+      if (fullNumber.length < 9) {
+        statusEl.textContent = 'Enter a valid phone number.';
+        statusEl.className = 'status error';
+        return;
+      }
+      pairingCodeEl.style.display = 'none';
+      statusEl.className = 'status';
+      socket.emit('start-pairing', { phoneNumber: fullNumber });
+    });
+
+    document.getElementById('btn-unlink').addEventListener('click', () => {
+      socket.emit('unlink');
+    });
+
+    socket.on('wa-status', (msg) => {
+      statusEl.textContent = msg;
+      statusEl.className = 'status';
+    });
+
+    socket.on('wa-error', (msg) => {
+      statusEl.textContent = msg;
+      statusEl.className = 'status error';
+    });
+
+    socket.on('qr-code', (dataUrl) => {
+      qrBox.innerHTML = `<img src="${dataUrl}" alt="WhatsApp QR Code" />`;
+      statusEl.textContent = 'Scan this QR code in WhatsApp → Linked Devices.';
+    });
+
+    socket.on('pairing-code', (code) => {
+      const formatted = code.match(/.{1,4}/g)?.join('-') || code;
+      pairingCodeEl.textContent = formatted;
+      pairingCodeEl.style.display = 'block';
+      statusEl.textContent = 'Enter this code in WhatsApp → Linked Devices → Link with phone number.';
+    });
+
+    socket.on('wa-linked', (info) => {
+      linkUI.style.display = 'none';
+      linkedUI.style.display = 'block';
+      document.getElementById('linked-name').textContent = info.name || 'WhatsApp Linked';
+      document.getElementById('linked-id').textContent = info.id || '';
+      statusEl.textContent = 'Successfully linked!';
+    });
+
+    socket.on('wa-unlinked', () => {
+      linkedUI.style.display = 'none';
+      linkUI.style.display = 'block';
+      qrBox.innerHTML = 'Click below to generate a live QR code';
+      pairingCodeEl.style.display = 'none';
+      statusEl.textContent = 'Device unlinked.';
+    });
+  </script>
+</body>
+</html>
