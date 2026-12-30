@@ -1,0 +1,20 @@
+{
+  "name": "linkwa-render",
+  "version": "1.0.0",
+  "description": "WhatsApp Account Linker (QR & Pairing Code) using Baileys, Express, and Socket.io for Render",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "express": "^4.19.2",
+    "pino": "^9.3.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.7.5"
+  }
+}
